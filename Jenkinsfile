@@ -14,7 +14,7 @@ pipeline {
   triggers { pollSCM('H/5 * * * *') }
 
   environment {
-    AWS_REGION  = 'ap-south-1'
+    AWS_REGION  = 'us-east-1'
     ECR_PROJECT = 'aiops'
     SERVICES    = 'frontend order-service payment-service inventory-service'
     NAMESPACE   = 'aiops'
