@@ -43,17 +43,42 @@
         mode: "0755"
         remote_src: true
 
+# to check version of trivy
+- name: Debug Trivy variables
+  ansible.builtin.debug:
+    msg:
+      - "Trivy version: {{ trivy_version }}"
+      - "Trivy architecture: {{ trivy_arch }}"
+      - "Checksum URL: https://github.com/aquasecurity/trivy/releases/download/v{{ trivy_version }}/trivy_{{ trivy_version }}_checksums.txt"
+
+
 - name: Install Trivy
   block:
-    - name: Download the Trivy tarball (checksum verified)
-      ansible.builtin.get_url:
-        url: "https://github.com/aquasecurity/trivy/releases/download/v{{ trivy_version }}/trivy_{{ trivy_version }}_Linux-{{ trivy_arch }}.tar.gz"
-        dest: "/tmp/trivy-{{ trivy_version }}.tar.gz"
-        checksum: "sha256:https://github.com/aquasecurity/trivy/releases/download/v{{ trivy_version }}/trivy_{{ trivy_version }}_checksums.txt"
-        mode: "0644"
-    - name: Install the binary
-      ansible.builtin.unarchive:
-        src: "/tmp/trivy-{{ trivy_version }}.tar.gz"
-        dest: /usr/local/bin
-        remote_src: true
-        include: [trivy]
+    - name: Install prerequisites
+      ansible.builtin.apt:
+        name:
+          - wget
+          - gnupg
+        state: present
+        update_cache: true
+
+    - name: Download and install Trivy GPG key
+      ansible.builtin.shell:
+        cmd: |
+          wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key |
+          gpg --dearmor --yes -o /usr/share/keyrings/trivy.gpg
+      args:
+        creates: /usr/share/keyrings/trivy.gpg
+
+    - name: Add Trivy repository
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main"
+        filename: trivy
+        state: present
+
+    - name: Install Trivy
+      ansible.builtin.apt:
+        name: trivy
+        state: present
+        update_cache: true
+

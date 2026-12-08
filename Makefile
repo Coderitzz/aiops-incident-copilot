@@ -95,8 +95,8 @@ ssh-k3s:
 jenkins-password:
 	$(SSH_VIA_BASTION) ubuntu@$(CI_IP) sudo cat /var/lib/jenkins/secrets/initialAdminPassword
 
-jenkins-tunnel:          ## then open http://localhost:8080
-	$(SSH_VIA_BASTION) -N -L 8080:localhost:8080 ubuntu@$(CI_IP)
+jenkins-tunnel:          ## then open http://localhost:8081
+	$(SSH_VIA_BASTION)  -N -L 0.0.0.0:8081:localhost:8081 ubuntu@$(CI_IP)
 
 app-tunnel:              ## then open http://localhost:8081
 	$(SSH_VIA_BASTION) -N -L 8081:localhost:80 ubuntu@$(K3S_IP)

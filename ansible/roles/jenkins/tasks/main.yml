@@ -1,19 +1,25 @@
+
 ---
-- name: Install Java (Jenkins runtime)
+- name: Install Java 21 (Jenkins runtime)
   ansible.builtin.apt:
-    name: openjdk-17-jre-headless
+    name: openjdk-21-jre-headless
     state: present
     update_cache: true
 
-- name: Create the apt keyrings directory
+- name: Set Java 21 as default
+  ansible.builtin.command:
+    cmd: update-alternatives --set java /usr/lib/jvm/java-21-openjdk-amd64/bin/java
+  changed_when: false
+
+- name: Create APT keyrings directory
   ansible.builtin.file:
     path: /etc/apt/keyrings
     state: directory
     mode: "0755"
 
-- name: Download the Jenkins apt signing key
+- name: Download Jenkins GPG signing key
   ansible.builtin.get_url:
-    url: https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
+    url: https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key
     dest: /etc/apt/keyrings/jenkins-keyring.asc
     mode: "0644"
 
@@ -22,12 +28,31 @@
     repo: "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/"
     filename: jenkins
     state: present
+    update_cache: true
 
 - name: Install Jenkins
   ansible.builtin.apt:
     name: jenkins
     state: present
     update_cache: true
+
+- name: Create Jenkins systemd override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/jenkins.service.d
+    state: directory
+    mode: "0755"
+
+- name: Configure Jenkins to use port 8081
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/jenkins.service.d/override.conf
+    content: |
+      [Service]
+      ExecStart=
+      ExecStart=/usr/bin/jenkins --httpPort=8081
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart jenkins
 
 - name: Let the jenkins user run docker
   ansible.builtin.user:
@@ -36,15 +61,19 @@
     append: true
   notify: Restart jenkins
 
+- name: Apply systemd changes
+  ansible.builtin.systemd:
+    daemon_reload: true
+
 - name: Enable and start Jenkins
-  ansible.builtin.service:
+  ansible.builtin.systemd:
     name: jenkins
     enabled: true
     state: started
 
-- name: Wait for Jenkins to listen on 8080
+- name: Wait for Jenkins to listen on 8081
   ansible.builtin.wait_for:
-    port: 8080
+    port: 8081
     timeout: 180
 
 - name: Give Jenkins (and ubuntu) cluster access
